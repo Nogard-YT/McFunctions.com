@@ -13,7 +13,7 @@ jobs:
 
     steps:
       - name: Checkout fork
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -23,48 +23,106 @@ jobs:
           git config user.email "nogmcpe@gmail.com"
 
       - name: Add upstream and fetch
+        id: fetch
         run: |
           git remote add upstream https://github.com/misode/misode.github.io.git || true
           git fetch upstream
-
-      - name: Merge upstream/master into fork/master
-        run: |
-          git checkout master
-          set -e
-          if git merge upstream/master --no-edit; then
-            echo "✅ Merge successful"
+          if git merge-base --is-ancestor upstream/master HEAD; then
+            echo "✅ Already up to date with upstream"
+            echo "behind=false" >> "$GITHUB_OUTPUT"
           else
-            echo "⚠️ Merge conflict detected, attempting auto-resolution..."
-
-            # Auto-resolve conflicts in locale files by taking upstream
-            # version and re-applying the McFunctions.com branding
-            CONFLICTED=$(git diff --name-only --diff-filter=U)
-            RESOLVED_ALL=true
-
-            for file in $CONFLICTED; do
-              if [[ "$file" == src/locales/*.json ]]; then
-                echo "  Resolving $file by taking upstream + branding fix"
-                git show upstream/master:"$file" > "$file"
-                sed -i 's/misode\.github\.io/McFunctions.com/g' "$file"
-                git add "$file"
-              elif [[ "$file" == "package.json" || "$file" == "package-lock.json" ]]; then
-                echo "  Resolving $file by taking upstream (fork does not customize dependencies)"
-                git checkout --theirs -- "$file"
-                git add "$file"
-              else
-                echo "  ❌ Cannot auto-resolve: $file"
-                RESOLVED_ALL=false
-              fi
-            done
-
-            if [ "$RESOLVED_ALL" = true ]; then
-              git commit --no-edit
-              echo "✅ All conflicts auto-resolved"
-            else
-              echo "❌ Some conflicts require manual resolution"
-              git merge --abort
-              exit 1
-            fi
+            echo "behind=true" >> "$GITHUB_OUTPUT"
           fi
 
-          git push origin master
+      - name: Merge upstream/master into fork/master
+        if: steps.fetch.outputs.behind == 'true'
+        run: |
+          git checkout master
+          if git merge upstream/master --no-edit; then
+            echo "✅ Merge successful"
+            exit 0
+          fi
+
+          echo "⚠️ Merge conflict detected, attempting auto-resolution..."
+          UNRESOLVED=()
+          TMP=$(mktemp -d)
+
+          for file in $(git diff --name-only --diff-filter=U); do
+            case "$file" in
+              src/locales/*.json|package.json)
+                # Merge key by key so keys the fork added or changed survive
+                # (e.g. the "deployed_by" string, the sitemap build script)
+                git show ":1:$file" > "$TMP/base.json" 2>/dev/null || echo '{}' > "$TMP/base.json"
+                if git show ":2:$file" > "$TMP/ours.json" && git show ":3:$file" > "$TMP/theirs.json"; then
+                  if [[ "$file" == src/locales/* ]]; then
+                    # Apply the McFunctions.com branding to upstream's text before comparing
+                    sed -i 's/misode\.github\.io/McFunctions.com/g' "$TMP/base.json" "$TMP/theirs.json"
+                  fi
+                  if node .github/scripts/merge-json.mjs "$TMP/base.json" "$TMP/ours.json" "$TMP/theirs.json" > "$TMP/merged.json"; then
+                    cp "$TMP/merged.json" "$file"
+                    git add "$file"
+                    echo "  ✔ $file (merged key by key)"
+                    continue
+                  fi
+                fi
+                UNRESOLVED+=("$file")
+                ;;
+              package-lock.json)
+                # The fork doesn't customize dependencies; `npm ci` below checks the lock still matches
+                git checkout --theirs -- "$file"
+                git add "$file"
+                echo "  ✔ $file (took upstream)"
+                ;;
+              .github/*)
+                # The fork keeps its own workflows (upstream's deploy.yml is deliberately removed)
+                if git cat-file -e "HEAD:$file" 2>/dev/null; then
+                  git checkout --ours -- "$file"
+                  git add "$file"
+                else
+                  git rm -q -- "$file"
+                fi
+                echo "  ✔ $file (kept fork version)"
+                ;;
+              *)
+                UNRESOLVED+=("$file")
+                ;;
+            esac
+          done
+
+          if (( ${#UNRESOLVED[@]} )); then
+            {
+              echo "## ❌ Upstream sync needs a manual merge"
+              echo "These files conflict with upstream and can't be auto-resolved:"
+              printf -- '- `%s`\n' "${UNRESOLVED[@]}"
+              echo
+              echo "Resolve locally, then push. The next run will pick up from there:"
+              echo '```sh'
+              echo 'git fetch upstream && git merge upstream/master'
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            for file in "${UNRESOLVED[@]}"; do
+              echo "::error file=$file::Conflicts with upstream, needs manual resolution"
+            done
+            git merge --abort
+            exit 1
+          fi
+
+          git commit --no-edit
+          echo "✅ All conflicts auto-resolved"
+
+      - name: Set up Node
+        if: steps.fetch.outputs.behind == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check the merged site builds
+        if: steps.fetch.outputs.behind == 'true'
+        run: |
+          npm ci
+          npm run build
+
+      - name: Push to fork
+        if: steps.fetch.outputs.behind == 'true'
+        run: git push origin master
