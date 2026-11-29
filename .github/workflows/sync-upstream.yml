@@ -6,16 +6,21 @@ on:
   workflow_dispatch:     # manual trigger
 
 jobs:
-  sync:
+  # Merges and builds upstream's code, so it gets a read-only token that
+  # isn't saved to disk. Only the push job below can write to the repo.
+  merge:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      behind: ${{ steps.fetch.outputs.behind }}
 
     steps:
       - name: Checkout fork
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Configure Git
         run: |
@@ -110,6 +115,19 @@ jobs:
           git commit --no-edit
           echo "✅ All conflicts auto-resolved"
 
+      # Saved before any upstream code runs, so the build below can't alter what gets pushed
+      - name: Save merge result
+        if: steps.fetch.outputs.behind == 'true'
+        run: git bundle create "$RUNNER_TEMP/master.bundle" origin/master..master
+
+      - name: Upload merge result
+        if: steps.fetch.outputs.behind == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: merged-master
+          path: ${{ runner.temp }}/master.bundle
+          retention-days: 1
+
       - name: Set up Node
         if: steps.fetch.outputs.behind == 'true'
         uses: actions/setup-node@v7
@@ -123,6 +141,26 @@ jobs:
           npm ci
           npm run build
 
+  push:
+    needs: merge
+    if: needs.merge.outputs.behind == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the bundle's prerequisite commits must be present
+
+      - name: Download merge result
+        uses: actions/download-artifact@v8
+        with:
+          name: merged-master
+          path: ${{ runner.temp }}
+
       - name: Push to fork
-        if: steps.fetch.outputs.behind == 'true'
-        run: git push origin master
+        run: |
+          git fetch "$RUNNER_TEMP/master.bundle" master
+          git push origin FETCH_HEAD:refs/heads/master
