@@ -7,7 +7,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && node scripts/generate-sitemap.js",
+    "build": "tsc && vite build && node scripts/seo.js",
     "preview": "vite preview",
     "lint": "eslint . --ext .ts,.tsx"
   },
