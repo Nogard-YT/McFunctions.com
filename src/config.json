@@ -565,12 +565,14 @@
       "id": "worldgen/material_condition",
       "url": "worldgen/material-condition",
       "tags": ["worldgen"],
+      "aliases": ["surface condition"],
       "minVersion": "26.3"
     },
     {
       "id": "worldgen/material_rule",
       "url": "worldgen/material-rule",
       "tags": ["worldgen"],
+      "aliases": ["surface rule"],
       "minVersion": "26.3"
     },
     {
@@ -1272,6 +1274,13 @@
       "minVersion": "1.20.1",
       "dependency": "tauridev",
       "wiki": "https://docs.tauridev.eu/jsg/"
+    },
+    {
+      "id": "ars_nouveau:recipes",
+      "url": "ars_nouveau/recipes",
+      "path": "ars_nouveau",
+      "tags": ["partners"],
+      "dependency": "ars_nouveau"
     }
   ],
   "legacyGuides": [
