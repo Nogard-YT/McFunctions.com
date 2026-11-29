@@ -7,19 +7,22 @@ import { Header } from './components/index.js'
 import { Changelog, Convert, Customized, Generator, Generators, Guide, Guides, Home, LegacyPartners, Partners, Sounds, Transformation, Versions, WhatsNew, Worldgen } from './pages/index.js'
 import { cleanUrl } from './Utils.js'
 
-declare var __SITE_URL__: string
+const SITE_URL = 'https://mcfunctions.com'
 
+// Query strings (presets, tabs, shared links) don't make a separate page, so
+// they're left out, except ?id= on /versions/, which shows one version each.
+// This matches the canonical links scripts/seo.js puts in the static pages.
 function updateCanonical(url: string) {
-	const searchIndex = url.indexOf('?')
-	const path = cleanUrl(searchIndex >= 0 ? url.slice(0, searchIndex) : url)
-	const search = searchIndex >= 0 ? url.slice(searchIndex) : ''
+	const [pathname, query] = url.split('?')
+	const path = cleanUrl(pathname)
+	const versionId = path === '/versions/' ? new URLSearchParams(query).get('id') : null
 	let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement
 	if (!link) {
 		link = document.createElement('link')
 		link.rel = 'canonical'
 		document.head.appendChild(link)
 	}
-	link.href = `${__SITE_URL__}${path}${search}`
+	link.href = `${SITE_URL}${path}${versionId ? `?id=${encodeURIComponent(versionId)}` : ''}`
 }
 
 export function App() {

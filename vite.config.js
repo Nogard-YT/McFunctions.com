@@ -6,7 +6,6 @@ import { viteStaticCopy } from 'vite-plugin-static-copy'
 const config = require('./src/config.json')
 const English = require('./src/locales/en.json')
 
-const SITE_URL = 'https://mcfunctions.com'
 const convertFormats = ['give-command', 'loot-table', 'item-modifier', 'recipe-output']
 
 export default defineConfig({
@@ -34,37 +33,27 @@ export default defineConfig({
 				html({
 					fileName: '404.html',
 					title: '404',
-					template: template(null),
-				}),
-				html({
-					fileName: 'whats-new/index.html',
-					title: `${English['title.whats_new']} - ${getVersions()}`,
-					template: template('/whats-new/'),
-				}),
-				html({
-					fileName: 'convert/index.html',
-					title: `${English['title.convert']} - ${getVersions({ minVersion: '1.20.5' })}`,
-					template: template('/convert/'),
+					template,
 				}),
 				...['generators', 'worldgen', 'partners', 'sounds', 'changelog', 'versions', 'guides', 'transformation', 'customized'].map(id => html({
 					fileName: `${id}/index.html`,
 					title: `${English[`title.${id}`] ?? ''} - ${getVersions()}`,
-					template: template(`/${id}/`),
+					template,
 				})),
 				...config.generators.map(m => html({
 					fileName: `${m.url}/index.html`,
 					title: `${English[m.id] ?? ''} Generator${m.category === true ? 's' : ''} - ${getVersions(m)}`,
-					template: template(`/${m.url}/`),
+					template,
 				})),
 				...convertFormats.flatMap(s => convertFormats.filter(t => s !== t).map(t => [s, t])).map(([s, t]) => html({
 					fileName: `convert/${s}-to-${t}/index.html`,
 					title: `${English[`convert.format.${s}`]} to ${English[`convert.format.${t}`]} Converter - ${getVersions({ minVersion: '1.20.5' })}`,
-					template: template(`/convert/${s}-to-${t}/`),
+					template,
 				})),
 				...config.legacyGuides.map(g => html({
 					fileName: `guides/${g.id}/index.html`,
 					title: `${g.title} - ${getVersions()}`,
-					template: template(`/guides/${g.id}/`),
+					template,
 				})),
 			],
 		},
@@ -74,7 +63,6 @@ export default defineConfig({
 	},
 	define: {
 		__LATEST_VERSION__: env.latest_version,
-		__SITE_URL__: JSON.stringify(SITE_URL),
 	},
 	plugins: [
 		preact(),
@@ -98,14 +86,7 @@ function getVersions(m) {
 	return `Minecraft ${versions.join(', ')}`
 }
 
-function template(canonicalPath) {
-	return ({ files, title }) => {
-		const source = files.html.find(f => f.fileName === 'index.html').source
-		let result = source.replace(/<title>.*<\/title>/, `<title>${title}</title>`)
-		result = result.replace(/\t<link rel="canonical" href="[^"]*">\r?\n/, '')
-		if (canonicalPath) {
-			result = result.replace('</head>', `\t<link rel="canonical" href="${SITE_URL}${canonicalPath}">\n</head>`)
-		}
-		return result
-	}
+function template({ files, title }) {
+	const source = files.html.find(f => f.fileName === 'index.html').source
+	return source.replace(/<title>.*<\/title>/, `<title>${title}</title>`)
 }

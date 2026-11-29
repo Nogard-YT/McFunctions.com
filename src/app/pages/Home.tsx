@@ -1,5 +1,6 @@
 import { useMemo } from 'preact/hooks'
-import { BtnLink, Card, ChangelogEntry, Footer, GeneratorList, ToolCard, ToolGroup } from '../components/index.js'
+import supporters from '../../supporters.json'
+import { BtnLink, Card, ChangelogEntry, Footer, GeneratorList, Giscus, ToolCard, ToolGroup } from '../components/index.js'
 import { WhatsNewTime } from '../components/whatsnew/WhatsNewTime.jsx'
 import { useLocale, useTitle } from '../contexts/index.js'
 import { useAsync } from '../hooks/useAsync.js'
@@ -28,8 +29,9 @@ export function Home({}: Props) {
 					<WhatsNew />
 				</div>
 			</div>
-			{/* <Supporters />
-			<Giscus /> */}
+			{/* Hidden on McFunctions.com */}
+			{false && <Supporters />}
+			{false && <Giscus />}
 			<Footer />
 		</div>
 	</main>
@@ -104,15 +106,15 @@ function WhatsNew() {
 	</ToolGroup>
 }
 
-// function Supporters() {
-// 	return <div class="contributors">
-// 		<h3>Supporters</h3>
-// 		<div class="contributors-list">
-// 			{supporters.map((s) =>
-// 				<a class="tooltipped tip-se" href={s.url} target="_blank" aria-label={s.name}>
-// 					<img width="48" height="48" src={s.avatar} alt={s.name} loading="lazy" />
-// 				</a>
-// 			)}
-// 		</div>
-// 	</div>
-// }
+function Supporters() {
+	return <div class="contributors">
+		<h3>Supporters</h3>
+		<div class="contributors-list">
+			{supporters.map((s) =>
+				<a class="tooltipped tip-se" href={s.url} target="_blank" aria-label={s.name}>
+					<img width="48" height="48" src={s.avatar} alt={s.name} loading="lazy" />
+				</a>
+			)}
+		</div>
+	</div>
+}
