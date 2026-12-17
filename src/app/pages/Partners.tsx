@@ -15,6 +15,6 @@ export function Partners({}: Props) {
 				return (s.dependency ?? '').localeCompare(f.dependency ?? '') * -1
 			}}/>
 		</div>
-		<Footer/>
+		<Footer donate={false} />
 	</main>
 }

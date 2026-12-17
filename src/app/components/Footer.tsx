@@ -2,7 +2,12 @@ import { useLocale } from '../contexts/index.js'
 import { SOURCE_REPO_URL } from '../Utils.js'
 import { Octicon } from './index.js'
 
-export function Footer() {
+interface Props {
+	donate?: boolean,
+}
+// Upstream's pages pass `donate`. It's accepted so they can stay unchanged
+// (fewer sync conflicts), but McFunctions.com doesn't show the donate link.
+export function Footer(_props: Props) {
 	const { locale } = useLocale()
 
 	return <footer>
